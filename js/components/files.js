@@ -202,6 +202,8 @@ create policy "open_c" on public.team_channels for all using (true) with check (
 create policy "open_msg" on public.team_messages for all using (true) with check (true);
 create policy "open_t" on public.team_tasks for all using (true) with check (true);
 create policy "open_n" on public.team_notes for all using (true) with check (true);
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.team_members, public.team_channels, public.team_messages, public.team_tasks, public.team_notes to anon, authenticated;
 insert into storage.buckets (id, name, public) values ('team-files', 'team-files', true) on conflict do nothing;
 create policy "open_files" on storage.objects for all using (bucket_id = 'team-files') with check (bucket_id = 'team-files');`;
 
