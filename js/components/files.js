@@ -312,8 +312,9 @@ create policy "open_files" on storage.objects for all using (bucket_id = 'team-f
       uploadFiles(e.target.files);
       input.value = "";
     });
-    document.getElementById("refreshFilesBtn").addEventListener("click", refreshFromCloud);
-    document.getElementById("openSupabaseSettingsBtn").addEventListener("click", openCloudSettingsModal);
+    document.getElementById("refreshFilesBtn").addEventListener("click", () => refreshFromCloud(false));
+    const sbBtn = document.getElementById("openSupabaseSettingsBtn");
+    if (sbBtn) sbBtn.addEventListener("click", openCloudSettingsModal);
 
     document.getElementById("filesContainer").addEventListener("click", async (e) => {
       const openBtn = e.target.closest("[data-open-file]");
