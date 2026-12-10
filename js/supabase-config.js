@@ -1,15 +1,14 @@
 /**
  * Supabase Configuration
- *
- * You can paste your Supabase project credentials below,
- * OR configure them directly inside the app via "File Sharing -> Supabase Settings".
+ * Pre-configured with your Supabase Project URL.
+ * Add your anon public key below (or in Cloud Settings inside the app).
  */
 (function (global) {
   "use strict";
 
   global.SUPABASE_DEFAULTS = {
-    url: "", // Example: "https://your-project-id.supabase.co"
-    anonKey: "", // Example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-    bucket: "team-files", // Name of your Supabase Storage bucket
+    url: "https://cnldtrebvqgbrdzfkgco.supabase.co",
+    anonKey: "",
+    bucket: "team-files",
   };
 })(window);
