@@ -49,7 +49,7 @@
 
   async function restUpsert(table, row) {
     const cfg = getCfg();
-    const res = await fetch(`${cfg.url}/rest/v1/${table}`, {
+    const res = await fetch(`${cfg.url}/rest/v1/${table}?on_conflict=id`, {
       method: "POST",
       headers: headers({
         Prefer: "return=representation,resolution=merge-duplicates",

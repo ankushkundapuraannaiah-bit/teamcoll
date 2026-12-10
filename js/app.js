@@ -158,7 +158,9 @@
       }
       if (!found) {
         errEl.hidden = false;
-        errEl.textContent = `User ID "${entered}" not found.`;
+        errEl.textContent = isLive()
+          ? `User ID "${entered}" not found in Cloud.`
+          : `User ID "${entered}" not found on this device. Connect Cloud Settings to access users from other devices.`;
         return;
       }
       $("signInUserIdInput").value = "";
@@ -176,7 +178,11 @@
     $("copyInviteLinkBtn").onclick = () => {
       const url = global.SupabaseLive ? global.SupabaseLive.getInviteUrl() : window.location.href;
       navigator.clipboard.writeText(url).catch(() => {});
-      global.TeamOrbit.showToast("Invite URL copied");
+      global.TeamOrbit.showToast(
+        isLive()
+          ? "Share URL copied (auto-connects other devices)"
+          : "URL copied — connect Cloud Settings first for cross-device sync"
+      );
     };
     $("cloudSettingsBtn").onclick = () => global.TeamOrbitFiles && global.TeamOrbitFiles.openCloudSettingsModal();
     $("signOutBtn").onclick = () => {
@@ -222,7 +228,9 @@
           }
           if (!existing) {
             errEl.hidden = false;
-            errEl.textContent = `User ID "${id}" not found. Enter a Name to create a new member.`;
+            errEl.textContent = isLive()
+              ? `User ID "${id}" not found in Cloud. Enter a Name to create a new member.`
+              : `User ID "${id}" not found on this device. Connect Cloud Settings on both devices to add users across devices.`;
             return;
           }
           closeModal();
@@ -273,8 +281,11 @@
     refreshLiveBadges,
     onSupabaseConnected: async () => {
       refreshLiveBadges();
-      const id = global.TeamOrbit.getSessionUserId();
-      if (id) await global.SupabaseLive.upsertMember(global.TeamOrbit.getMember(id));
+      const state = global.TeamOrbit.getState();
+      for (const m of state.members) await global.SupabaseLive.upsertMember(m).catch(() => {});
+      for (const msg of state.messages) await global.SupabaseLive.insertMessage(msg).catch(() => {});
+      for (const t of state.tasks) await global.SupabaseLive.upsertTask(t).catch(() => {});
+      for (const d of state.docs) await global.SupabaseLive.upsertNote(d).catch(() => {});
       await syncFromSupabase();
       global.SupabaseLive.startLiveSync(syncFromSupabase);
       if (global.TeamOrbitFiles) await global.TeamOrbitFiles.refreshFromCloud();
