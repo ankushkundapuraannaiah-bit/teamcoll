@@ -38,11 +38,18 @@
       render();
     }
     try {
-      cloudFiles = await global.SupabaseStorage.listFiles();
+      const prevSig = cloudFiles.map((x) => x.id).join("|");
+      const next = await global.SupabaseStorage.listFiles();
+      const nextSig = next.map((x) => x.id).join("|");
+      cloudFiles = next;
+      if (!silent || prevSig !== nextSig) {
+        isLoading = false;
+        updateStatusBar();
+        render();
+      }
     } catch (err) {
-      global.TeamOrbit.showToast(err.message);
-    } finally {
       isLoading = false;
+      if (!silent) global.TeamOrbit.showToast(err.message);
       updateStatusBar();
       render();
     }
@@ -324,11 +331,15 @@ create policy "open_files" on storage.objects for all using (bucket_id = 'team-f
         const f = getAllFiles().find((x) => x.id === delBtn.dataset.delFile);
         if (!f) return;
         if (f.source === "supabase" && f.storagePath) {
+          const prev = cloudFiles;
+          cloudFiles = cloudFiles.filter((x) => x.id !== f.id);
+          render();
           try {
             await global.SupabaseStorage.deleteFile(f.storagePath);
-            await refreshFromCloud();
             global.TeamOrbit.showToast("File deleted");
           } catch (err) {
+            cloudFiles = prev;
+            render();
             global.TeamOrbit.showToast(err.message || "Delete failed");
           }
         } else {

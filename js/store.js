@@ -31,6 +31,7 @@
   }
 
   let state = loadSharedState();
+  let lastLocalWriteAt = 0;
 
   function getSessionUserId() {
     return sessionStorage.getItem(SESSION_USER_KEY) || "";
@@ -42,6 +43,14 @@
     } else {
       sessionStorage.removeItem(SESSION_USER_KEY);
     }
+  }
+
+  function markLocalWrite() {
+    lastLocalWriteAt = Date.now();
+  }
+
+  function hasRecentLocalWrite(ms) {
+    return Date.now() - lastLocalWriteAt < (ms || 1800);
   }
 
   function saveState() {
@@ -225,6 +234,8 @@
     getSessionUserId,
     setSessionUserId,
     saveState,
+    markLocalWrite,
+    hasRecentLocalWrite,
     reloadFromLocalStorage,
     mergeRemoteData,
     makeInitials,

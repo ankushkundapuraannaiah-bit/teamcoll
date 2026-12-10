@@ -95,6 +95,7 @@
   function updateDoc(fields) {
     const state = global.TeamOrbit.getState();
     const doc = ensureActiveDoc();
+    global.TeamOrbit.markLocalWrite();
     Object.assign(doc, fields, {
       updatedBy: state.currentUserId,
       updatedAt: global.TeamOrbit.formatUtcNow(),
@@ -126,6 +127,7 @@
         assigneeId: state.currentUserId,
         dueDate: "",
       };
+      global.TeamOrbit.markLocalWrite();
       state.tasks.unshift(task);
       input.value = "";
       global.TeamOrbit.saveState();
@@ -141,6 +143,7 @@
       const state = global.TeamOrbit.getState();
       const task = state.tasks.find((t) => t.id === chk.dataset.toggleTask);
       if (!task) return;
+      global.TeamOrbit.markLocalWrite();
       task.status = chk.checked ? "done" : "todo";
       global.TeamOrbit.saveState();
       renderBoard();
@@ -154,6 +157,7 @@
       if (!del) return;
       const id = del.dataset.delTask;
       const state = global.TeamOrbit.getState();
+      global.TeamOrbit.markLocalWrite();
       state.tasks = state.tasks.filter((t) => t.id !== id);
       global.TeamOrbit.saveState();
       renderBoard();
@@ -181,6 +185,7 @@
         updatedBy: state.currentUserId,
         updatedAt: global.TeamOrbit.formatUtcNow(),
       };
+      global.TeamOrbit.markLocalWrite();
       state.docs.unshift(doc);
       state.activeDocId = doc.id;
       global.TeamOrbit.saveState();
@@ -206,6 +211,7 @@
       const doc = getActiveDoc();
       if (!doc) return;
       const id = doc.id;
+      global.TeamOrbit.markLocalWrite();
       state.docs = state.docs.filter((d) => d.id !== id);
       state.activeDocId = state.docs[0] ? state.docs[0].id : "";
       global.TeamOrbit.saveState();

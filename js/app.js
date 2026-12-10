@@ -18,7 +18,7 @@
   }
 
   async function syncFromSupabase() {
-    if (!isLive()) return;
+    if (!isLive() || global.TeamOrbit.hasRecentLocalWrite(1800)) return;
     try {
       const remote = await global.SupabaseLive.fetchAllWorkspaceData();
       if (global.TeamOrbitWorkspace && global.TeamOrbitWorkspace.isEditingNote()) {
@@ -86,6 +86,7 @@
   }
 
   async function upsertMemberRecord(name, role, id) {
+    global.TeamOrbit.markLocalWrite();
     const member = { id, name, initials: global.TeamOrbit.makeInitials(name), role };
     const state = global.TeamOrbit.getState();
     const idx = state.members.findIndex((m) => m.id === id);

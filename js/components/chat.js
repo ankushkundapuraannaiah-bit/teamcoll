@@ -48,6 +48,7 @@
       createdAtIso: new Date().toISOString(),
     };
 
+    global.TeamOrbit.markLocalWrite();
     state.messages.push(msg);
     global.TeamOrbit.saveState();
     render();
