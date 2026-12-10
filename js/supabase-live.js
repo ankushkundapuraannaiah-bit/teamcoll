@@ -92,15 +92,20 @@
   /* ==================== Domain Operations ==================== */
 
   async function fetchAllWorkspaceData() {
-    const [members, channels, messages, tasks, notes] = await Promise.all([
+    const [mRes, cRes, msgRes, tRes, nRes] = await Promise.allSettled([
       restGet("team_members", "?select=*&order=created_at.asc"),
       restGet("team_channels", "?select=*&order=created_at.asc"),
       restGet("team_messages", "?select=*&order=created_at.asc&limit=300"),
       restGet("team_tasks", "?select=*&order=created_at.desc"),
       restGet("team_notes", "?select=*&order=updated_at.desc"),
     ]);
-
-    return { members, channels, messages, tasks, notes };
+    return {
+      members: mRes.status === "fulfilled" ? mRes.value : null,
+      channels: cRes.status === "fulfilled" ? cRes.value : null,
+      messages: msgRes.status === "fulfilled" ? msgRes.value : null,
+      tasks: tRes.status === "fulfilled" ? tRes.value : null,
+      notes: nRes.status === "fulfilled" ? nRes.value : null,
+    };
   }
 
   async function upsertMember(member) {
@@ -108,16 +113,18 @@
       id: member.id,
       name: member.name,
       initials: member.initials,
-      role: member.role,
-      city: member.city,
-      timezone: member.timezone,
+      role: member.role || "",
+      city: member.city || "Remote",
+      timezone: member.timezone || "UTC",
       status: member.status || "online",
       updated_at: new Date().toISOString(),
     });
   }
 
   async function fetchMemberById(userId) {
-    const rows = await restGet("team_members", `?id=eq.${encodeURIComponent(userId)}&select=*`);
+    const cleanId = String(userId || "").trim();
+    if (!cleanId) return null;
+    const rows = await restGet("team_members", `?id=ilike.${encodeURIComponent(cleanId)}&select=*`);
     return rows && rows[0] ? rows[0] : null;
   }
 

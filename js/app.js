@@ -188,20 +188,53 @@
       openModal(
         "Add Member",
         `<form id="addMemberForm" class="stack">
-          <input id="mName" class="input" placeholder="Name" required />
+          <input id="mId" class="input" value="${global.TeamOrbit.generateUserId()}" placeholder="User ID (e.g. USR-1234)" required />
+          <input id="mName" class="input" placeholder="Name (leave blank to add existing ID)" />
           <input id="mRole" class="input" placeholder="Role (optional)" />
-          <input id="mId" class="input" value="${global.TeamOrbit.generateUserId()}" required />
+          <div id="addMemberErr" class="error-text" hidden></div>
           <button type="submit" class="btn btn-primary">Add</button>
         </form>`
       );
       $("addMemberForm").onsubmit = async (e) => {
         e.preventDefault();
-        const name = $("mName").value.trim();
+        const errEl = $("addMemberErr");
+        errEl.hidden = true;
         const id = $("mId").value.trim().toUpperCase();
-        if (!name || !id) return;
+        const name = $("mName").value.trim();
+        if (!id) return;
+
+        if (!name) {
+          const state = global.TeamOrbit.getState();
+          let existing = state.members.find((m) => m.id.toUpperCase() === id);
+          if (!existing && isLive()) {
+            try {
+              existing = await global.SupabaseLive.fetchMemberById(id);
+              if (existing) {
+                state.members.push({
+                  id: existing.id,
+                  name: existing.name,
+                  initials: existing.initials || global.TeamOrbit.makeInitials(existing.name),
+                  role: existing.role || "",
+                });
+                global.TeamOrbit.saveState();
+              }
+            } catch (err) {}
+          }
+          if (!existing) {
+            errEl.hidden = false;
+            errEl.textContent = `User ID "${id}" not found. Enter a Name to create a new member.`;
+            return;
+          }
+          closeModal();
+          renderMembers();
+          global.TeamOrbit.showToast(`Added ${existing.name} (${existing.id})`);
+          return;
+        }
+
         await upsertMemberRecord(name, $("mRole").value.trim(), id);
         closeModal();
         renderMembers();
+        global.TeamOrbit.showToast(`Added ${name} (${id})`);
       };
     };
 
