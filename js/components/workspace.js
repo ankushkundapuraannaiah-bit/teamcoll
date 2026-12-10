@@ -4,6 +4,8 @@
 (function (global) {
   "use strict";
 
+  let noteTimer = null;
+
   function renderBoard() {
     const state = global.TeamOrbit.getState();
     const { escapeHtml } = global.TeamOrbit;
@@ -34,7 +36,11 @@
 
   function getActiveDoc() {
     const state = global.TeamOrbit.getState();
-    return state.docs.find((d) => d.id === state.activeDocId) || state.docs[0] || null;
+    const doc = state.docs.find((d) => d.id === state.activeDocId) || state.docs[0] || null;
+    if (doc && state.activeDocId !== doc.id) {
+      state.activeDocId = doc.id;
+    }
+    return doc;
   }
 
   function renderDocs() {
@@ -46,6 +52,8 @@
     const metaEl = document.getElementById("docMetaInfo");
     if (!listEl) return;
 
+    const active = getActiveDoc();
+
     listEl.innerHTML = state.docs.length
       ? state.docs
           .map(
@@ -55,7 +63,6 @@
           .join("")
       : `<div class="muted">No notes yet.</div>`;
 
-    const active = getActiveDoc();
     if (!active) {
       if (document.activeElement !== titleEl) titleEl.value = "";
       if (document.activeElement !== contentEl) contentEl.value = "";
@@ -68,11 +75,26 @@
     metaEl.textContent = `Saved (${active.updatedAt || "Now"})`;
   }
 
-  let noteTimer = null;
+  function ensureActiveDoc() {
+    const state = global.TeamOrbit.getState();
+    let doc = getActiveDoc();
+    if (!doc) {
+      doc = {
+        id: global.TeamOrbit.uid("doc"),
+        title: "New Note",
+        content: "",
+        updatedBy: state.currentUserId,
+        updatedAt: global.TeamOrbit.formatUtcNow(),
+      };
+      state.docs.unshift(doc);
+      state.activeDocId = doc.id;
+    }
+    return doc;
+  }
+
   function updateDoc(fields) {
     const state = global.TeamOrbit.getState();
-    const doc = getActiveDoc();
-    if (!doc) return;
+    const doc = ensureActiveDoc();
     Object.assign(doc, fields, {
       updatedBy: state.currentUserId,
       updatedAt: global.TeamOrbit.formatUtcNow(),
@@ -81,8 +103,9 @@
     if (global.SupabaseLive && global.SupabaseLive.isReady()) {
       clearTimeout(noteTimer);
       noteTimer = setTimeout(() => {
-        global.SupabaseLive.upsertNote(doc).catch(() => {});
-      }, 400);
+        noteTimer = null;
+        global.SupabaseLive.upsertNote(doc).catch((err) => global.TeamOrbit.showToast(err.message));
+      }, 300);
     }
   }
 
@@ -108,7 +131,7 @@
       global.TeamOrbit.saveState();
       renderBoard();
       if (global.SupabaseLive && global.SupabaseLive.isReady()) {
-        global.SupabaseLive.upsertTask(task).catch(() => {});
+        global.SupabaseLive.upsertTask(task).catch((err) => global.TeamOrbit.showToast(err.message));
       }
     });
 
@@ -122,7 +145,7 @@
       global.TeamOrbit.saveState();
       renderBoard();
       if (global.SupabaseLive && global.SupabaseLive.isReady()) {
-        global.SupabaseLive.upsertTask(task).catch(() => {});
+        global.SupabaseLive.upsertTask(task).catch((err) => global.TeamOrbit.showToast(err.message));
       }
     });
 
@@ -135,7 +158,7 @@
       global.TeamOrbit.saveState();
       renderBoard();
       if (global.SupabaseLive && global.SupabaseLive.isReady()) {
-        global.SupabaseLive.deleteTask(id).catch(() => {});
+        global.SupabaseLive.deleteTask(id).catch((err) => global.TeamOrbit.showToast(err.message));
       }
     });
 
@@ -163,7 +186,7 @@
       global.TeamOrbit.saveState();
       renderDocs();
       if (global.SupabaseLive && global.SupabaseLive.isReady()) {
-        global.SupabaseLive.upsertNote(doc).catch(() => {});
+        global.SupabaseLive.upsertNote(doc).catch((err) => global.TeamOrbit.showToast(err.message));
       }
     });
 
@@ -174,6 +197,7 @@
 
     document.getElementById("docContentInput").addEventListener("input", (e) => {
       updateDoc({ content: e.target.value });
+      renderDocs();
       document.getElementById("docMetaInfo").textContent = "Saved";
     });
 
@@ -187,7 +211,7 @@
       global.TeamOrbit.saveState();
       renderDocs();
       if (global.SupabaseLive && global.SupabaseLive.isReady()) {
-        global.SupabaseLive.deleteNote(id).catch(() => {});
+        global.SupabaseLive.deleteNote(id).catch((err) => global.TeamOrbit.showToast(err.message));
       }
     });
 
@@ -197,6 +221,7 @@
 
   global.TeamOrbitWorkspace = {
     init,
+    isEditingNote: () => Boolean(noteTimer),
     render: () => {
       renderBoard();
       renderDocs();

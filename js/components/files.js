@@ -25,7 +25,7 @@
     text.textContent = connected ? "Files synced with Cloud Storage." : "Files saved locally.";
   }
 
-  async function refreshFromCloud() {
+  async function refreshFromCloud(silent) {
     if (!global.SupabaseStorage || !global.SupabaseStorage.isConfigured()) {
       cloudFiles = [];
       updateStatusBar();
@@ -33,8 +33,10 @@
       return;
     }
 
-    isLoading = true;
-    render();
+    if (!silent) {
+      isLoading = true;
+      render();
+    }
     try {
       cloudFiles = await global.SupabaseStorage.listFiles();
     } catch (err) {
@@ -138,24 +140,38 @@
     });
   }
 
+  function triggerBrowserDownload(href, filename) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = filename;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
   async function downloadFile(file) {
     if (file.source === "supabase" && file.storagePath) {
-      const blob = await global.SupabaseStorage.fetchFileBlob(file.storagePath);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      try {
+        global.TeamOrbit.showToast(`Downloading ${file.name}...`);
+        const blob = await global.SupabaseStorage.fetchFileBlob(file.storagePath);
+        const url = URL.createObjectURL(blob);
+        triggerBrowserDownload(url, file.name);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (err) {
+        const pubUrl = global.SupabaseStorage.getPublicUrl(file.storagePath);
+        if (pubUrl) {
+          window.open(pubUrl, "_blank", "noopener");
+        } else {
+          global.TeamOrbit.showToast(err.message || "Download failed");
+        }
+      }
       return;
     }
     const href =
       file.previewDataUrl ||
       "data:text/plain;charset=utf-8," + encodeURIComponent(file.previewText || file.name);
-    const a = document.createElement("a");
-    a.href = href;
-    a.download = file.name;
-    a.click();
+    triggerBrowserDownload(href, file.name);
   }
 
   async function previewFile(fileId) {
@@ -164,15 +180,22 @@
     const { escapeHtml } = global.TeamOrbit;
     global.TeamOrbitApp.openModal(file.name, `<p class="muted">Loading...</p>`);
 
-    let html = `<p class="muted">Preview unavailable. Use Download to open.</p>`;
+    let html = `<p class="muted">Preview unavailable for this file type. Click Download below to open it.</p>`;
     if (file.source === "supabase" && file.storagePath) {
       try {
         const blob = await global.SupabaseStorage.fetchFileBlob(file.storagePath);
         const mime = blob.type || file.type || "";
+        const objUrl = URL.createObjectURL(blob);
         if (mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg)$/i.test(file.name)) {
-          html = `<img src="${URL.createObjectURL(blob)}" alt="${escapeHtml(file.name)}" style="max-width:100%;" />`;
-        } else if (mime.startsWith("text/") || /\.(md|json|js|css|html|txt|csv)$/i.test(file.name)) {
-          html = `<pre>${escapeHtml((await blob.text()).slice(0, 6000))}</pre>`;
+          html = `<img src="${objUrl}" alt="${escapeHtml(file.name)}" style="max-width:100%;border-radius:6px;" />`;
+        } else if (mime === "application/pdf" || /\.pdf$/i.test(file.name)) {
+          html = `<iframe src="${objUrl}" style="width:100%;height:420px;border:1px solid var(--gray-200);border-radius:6px;"></iframe>`;
+        } else if (mime.startsWith("video/")) {
+          html = `<video src="${objUrl}" controls style="max-width:100%;border-radius:6px;"></video>`;
+        } else if (mime.startsWith("audio/")) {
+          html = `<audio src="${objUrl}" controls style="width:100%;"></audio>`;
+        } else if (mime.startsWith("text/") || /\.(md|json|js|css|html|txt|csv|log)$/i.test(file.name)) {
+          html = `<pre>${escapeHtml((await blob.text()).slice(0, 8000))}</pre>`;
         }
       } catch (err) {
         html = `<p class="error-text">${escapeHtml(err.message)}</p>`;
@@ -184,7 +207,14 @@
     }
 
     const body = document.getElementById("modalBody");
-    if (body) body.innerHTML = html;
+    if (body) {
+      body.innerHTML = `
+        ${html}
+        <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-primary btn-sm" id="modalDlFileBtn">Download</button>
+        </div>`;
+      document.getElementById("modalDlFileBtn").onclick = () => downloadFile(file);
+    }
   }
 
   const SETUP_SQL = `create table if not exists public.team_members (id text primary key, name text, initials text, role text, city text, timezone text, status text default 'online', created_at timestamptz default now(), updated_at timestamptz default now());
@@ -294,15 +324,20 @@ create policy "open_files" on storage.objects for all using (bucket_id = 'team-f
         const f = getAllFiles().find((x) => x.id === delBtn.dataset.delFile);
         if (!f) return;
         if (f.source === "supabase" && f.storagePath) {
-          await global.SupabaseStorage.deleteFile(f.storagePath);
-          await refreshFromCloud();
+          try {
+            await global.SupabaseStorage.deleteFile(f.storagePath);
+            await refreshFromCloud();
+            global.TeamOrbit.showToast("File deleted");
+          } catch (err) {
+            global.TeamOrbit.showToast(err.message || "Delete failed");
+          }
         } else {
           const state = global.TeamOrbit.getState();
           state.files = state.files.filter((x) => x.id !== f.id);
           global.TeamOrbit.saveState();
           render();
+          global.TeamOrbit.showToast("File deleted");
         }
-        global.TeamOrbit.showToast("File deleted");
       }
     });
 

@@ -20,8 +20,15 @@
   async function syncFromSupabase() {
     if (!isLive()) return;
     try {
-      global.TeamOrbit.mergeRemoteData(await global.SupabaseLive.fetchAllWorkspaceData());
+      const remote = await global.SupabaseLive.fetchAllWorkspaceData();
+      if (global.TeamOrbitWorkspace && global.TeamOrbitWorkspace.isEditingNote()) {
+        remote.notes = null;
+      }
+      global.TeamOrbit.mergeRemoteData(remote);
       renderAllViews();
+      if (global.TeamOrbit.getState().activeView === "files" && global.TeamOrbitFiles) {
+        global.TeamOrbitFiles.refreshFromCloud(true);
+      }
     } catch (err) {}
   }
 
@@ -63,7 +70,7 @@
     $("pageTitle").textContent = TITLES[state.activeView];
     if (state.activeView === "team") renderMembers();
     if (state.activeView === "chat" && global.TeamOrbitChat) global.TeamOrbitChat.render();
-    if (state.activeView === "files" && global.TeamOrbitFiles) global.TeamOrbitFiles.render();
+    if (state.activeView === "files" && global.TeamOrbitFiles) global.TeamOrbitFiles.refreshFromCloud();
     if ((state.activeView === "board" || state.activeView === "docs") && global.TeamOrbitWorkspace) global.TeamOrbitWorkspace.render();
   }
 
